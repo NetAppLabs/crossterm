@@ -7,3 +7,6 @@ pub(crate) use windows::waker::Waker;
 pub(crate) mod unix;
 #[cfg(windows)]
 pub(crate) mod windows;
+
+#[cfg(target_os = "wasi")]
+pub(crate) mod wasi;

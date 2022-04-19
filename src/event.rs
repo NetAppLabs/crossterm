@@ -77,6 +77,7 @@ use std::hash::{Hash, Hasher};
 use std::time::Duration;
 
 use bitflags::bitflags;
+use log::debug;
 use parking_lot::{MappedMutexGuard, Mutex, MutexGuard};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
@@ -202,6 +203,8 @@ pub fn read() -> Result<Event> {
         InternalEvent::Event(event) => Ok(event),
         #[cfg(unix)]
         _ => unreachable!(),
+        #[cfg(target_os = "wasi")]
+        _ => unreachable!(),
     }
 }
 
@@ -210,6 +213,7 @@ pub(crate) fn poll_internal<F>(timeout: Option<Duration>, filter: &F) -> Result<
 where
     F: Filter,
 {
+    debug!("crossterm event poll_internal");
     let (mut reader, timeout) = if let Some(timeout) = timeout {
         let poll_timeout = PollTimeout::new(Some(timeout));
         if let Some(reader) = try_lock_internal_event_reader_for(timeout) {
@@ -228,6 +232,7 @@ pub(crate) fn read_internal<F>(filter: &F) -> Result<InternalEvent>
 where
     F: Filter,
 {
+    debug!("crossterm event read_internal");
     let mut reader = lock_internal_event_reader();
     reader.read(filter)
 }
@@ -506,6 +511,9 @@ pub(crate) enum InternalEvent {
     Event(Event),
     /// A cursor position (`col`, `row`).
     #[cfg(unix)]
+    CursorPosition(u16, u16),
+    /// A cursor position (`col`, `row`).
+    #[cfg(target_os = "wasi")]
     CursorPosition(u16, u16),
 }
 
