@@ -45,6 +45,7 @@ parking_lot = "0.12"
 # optional deps only added when requested
 futures-core = { version = "0.3", optional = true, default-features = false }
 serde = { version = "1.0", features = ["derive"], optional = true }
+log = "0.4.14"
 
 #
 # Windows dependencies
@@ -62,10 +63,25 @@ crossterm_winapi = { version = "0.9.1", optional = true }
 #
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+<<<<<<< HEAD
 signal-hook = { version = "0.3.17", optional = true }
 filedescriptor = { version = "0.8", optional = true }
 mio = { version = "0.8", features = ["os-poll"], optional = true }
 signal-hook-mio = { version = "0.2.3", features = ["support-v0_8"], optional = true }
+=======
+#mio = { version = "0.8", features = ["os-poll"] }
+mio = { version="^0.8.0" , path="../mio" , features=["os-poll"]}
+signal-hook = { version = "0.3.13" }
+signal-hook-mio = { version = "0.2.3", features = ["support-v0_8"] }
+>>>>>>> 19cb68f (updates)
+
+#
+# WASI dependencies
+#
+[target.'cfg(target_os = "wasi")'.dependencies]
+libc = "0.2.105"
+mio = { version="^0.8.0" , path="../mio" , features=["os-ext", "os-poll", "net"]}
+
 
 #
 # Dev dependencies (examples, ...)

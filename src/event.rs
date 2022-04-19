@@ -103,6 +103,25 @@ use std::time::Duration;
 
 use bitflags::bitflags;
 use std::hash::{Hash, Hasher};
+use log::debug;
+use parking_lot::{MappedMutexGuard, Mutex, MutexGuard};
+#[cfg(feature = "serde")]
+use serde::{Deserialize, Serialize};
+
+use crate::{csi, Command, Result};
+use filter::{EventFilter, Filter};
+use read::InternalEventReader;
+#[cfg(feature = "event-stream")]
+pub use stream::EventStream;
+use timeout::PollTimeout;
+
+pub(crate) mod filter;
+mod read;
+mod source;
+#[cfg(feature = "event-stream")]
+mod stream;
+pub(crate) mod sys;
+mod timeout;
 
 /// Static instance of `InternalEventReader`.
 /// This needs to be static because there can be one event reader.
@@ -211,6 +230,8 @@ pub fn read() -> std::io::Result<Event> {
         InternalEvent::Event(event) => Ok(event),
         #[cfg(unix)]
         _ => unreachable!(),
+        #[cfg(target_os = "wasi")]
+        _ => unreachable!(),
     }
 }
 
@@ -219,6 +240,7 @@ pub(crate) fn poll_internal<F>(timeout: Option<Duration>, filter: &F) -> std::io
 where
     F: Filter,
 {
+    debug!("crossterm event poll_internal");
     let (mut reader, timeout) = if let Some(timeout) = timeout {
         let poll_timeout = PollTimeout::new(Some(timeout));
         if let Some(reader) = try_lock_internal_event_reader_for(timeout) {
@@ -237,6 +259,7 @@ pub(crate) fn read_internal<F>(filter: &F) -> std::io::Result<InternalEvent>
 where
     F: Filter,
 {
+    debug!("crossterm event read_internal");
     let mut reader = lock_internal_event_reader();
     reader.read(filter)
 }
@@ -953,6 +976,9 @@ pub(crate) enum InternalEvent {
     /// Attributes and architectural class of the terminal.
     #[cfg(unix)]
     PrimaryDeviceAttributes,
+    /// A cursor position (`col`, `row`).
+    #[cfg(target_os = "wasi")]
+    CursorPosition(u16, u16),
 }
 
 #[cfg(test)]

@@ -4,6 +4,8 @@ use std::{collections::vec_deque::VecDeque, io, time::Duration};
 use crate::event::source::unix::UnixInternalEventSource;
 #[cfg(windows)]
 use crate::event::source::windows::WindowsEventSource;
+#[cfg(target_os = "wasi")]
+use super::source::wasi::WasiInternalEventSource;
 #[cfg(feature = "event-stream")]
 use crate::event::sys::Waker;
 use crate::event::{filter::Filter, source::EventSource, timeout::PollTimeout, InternalEvent};
@@ -21,6 +23,8 @@ impl Default for InternalEventReader {
         let source = WindowsEventSource::new();
         #[cfg(unix)]
         let source = UnixInternalEventSource::new();
+        #[cfg(target_os = "wasi")]
+        let source = WasiInternalEventSource::new();
 
         let source = source.ok().map(|x| Box::new(x) as Box<dyn EventSource>);
 

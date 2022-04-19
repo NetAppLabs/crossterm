@@ -10,6 +10,7 @@ pub use crossterm::{
     terminal::{self, ClearType},
     Command,
 };
+use std::{thread, time};
 
 #[macro_use]
 mod macros;

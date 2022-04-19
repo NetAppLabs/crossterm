@@ -104,8 +104,8 @@ pub use sys::supports_keyboard_enhancement;
 /// Tells whether the raw mode is enabled.
 ///
 /// Please have a look at the [raw mode](./index.html#raw-mode) section.
-pub fn is_raw_mode_enabled() -> io::Result<bool> {
-    #[cfg(unix)]
+pub fn is_raw_mode_enabled() -> Result<bool> {
+    #[cfg(any(unix, target_os = "wasi"))]
     {
         Ok(sys::is_raw_mode_enabled())
     }

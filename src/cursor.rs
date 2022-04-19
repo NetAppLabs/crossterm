@@ -43,6 +43,7 @@
 //! For manual execution control check out [crossterm::queue](../macro.queue.html).
 
 use std::fmt;
+use log::debug;
 
 use crate::{csi, impl_display, Command};
 
@@ -61,7 +62,12 @@ pub struct MoveTo(pub u16, pub u16);
 
 impl Command for MoveTo {
     fn write_ansi(&self, f: &mut impl fmt::Write) -> fmt::Result {
-        write!(f, csi!("{};{}H"), self.1 + 1, self.0 + 1)
+        let moveto_x = self.1 + 1;
+        let moveto_y = self.0 + 1;
+
+        debug!("crossterm.cursor.MoveTo: {},{}",moveto_x,moveto_y);
+
+        write!(f, csi!("{};{}H"), moveto_x, moveto_y)
     }
 
     #[cfg(windows)]
@@ -298,6 +304,7 @@ pub struct Hide;
 
 impl Command for Hide {
     fn write_ansi(&self, f: &mut impl fmt::Write) -> fmt::Result {
+        debug!("crossterm.cursor.Hide");
         f.write_str(csi!("?25l"))
     }
 
@@ -317,6 +324,8 @@ pub struct Show;
 
 impl Command for Show {
     fn write_ansi(&self, f: &mut impl fmt::Write) -> fmt::Result {
+        debug!("crossterm.cursor.Show");
+
         f.write_str(csi!("?25h"))
     }
 
