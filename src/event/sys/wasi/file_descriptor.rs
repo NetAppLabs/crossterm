@@ -66,7 +66,7 @@ impl Drop for FileDesc {
 /// Creates a file descriptor pointing to the standard input or `/dev/tty`.
 pub fn tty_fd() -> Result<FileDesc> {
     //let (fd, close_on_drop) = if unsafe { libc::isatty(libc::STDIN_FILENO) == 1 } {
-    let (fd, close_on_drop) = if { true } {
+    let (fd, close_on_drop) = if true {
         (libc::STDIN_FILENO, false)
     } else {
         (

@@ -36,8 +36,9 @@ fn read_position_raw() -> Result<(u16, u16)> {
     stdout.flush()?;
 
     loop {
-        match poll_internal(Some(Duration::from_millis(2000)), &CursorPositionFilter) {
+        match poll_internal(Some(Duration::from_millis(10)), &CursorPositionFilter) {
             Ok(true) => {
+                debug!("crossterm cursor position got");
                 if let Ok(InternalEvent::CursorPosition(x, y)) =
                     read_internal(&CursorPositionFilter)
                 {
@@ -46,6 +47,7 @@ fn read_position_raw() -> Result<(u16, u16)> {
                 }
             }
             Ok(false) => {
+                println!("The cursor position could not be read within a normal duration");
                 return Err(Error::new(
                     ErrorKind::Other,
                     "The cursor position could not be read within a normal duration",

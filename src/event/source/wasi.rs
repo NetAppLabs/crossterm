@@ -67,7 +67,7 @@ impl WasiInternalEventSource {
     }
 
     pub(crate) fn from_file_descriptor(input_fd: FileDesc) -> Result<Self> {
-        debug!("crossterm WasiInternalEventSource from_file_descriptor");
+        debug!("crossterm wasi WasiInternalEventSource from_file_descriptor");
 
         /*
         let poll = Poll::new()?;
@@ -116,48 +116,48 @@ impl WasiInternalEventSource {
 
 impl EventSource for WasiInternalEventSource {
     fn try_read(&mut self, timeout: Option<Duration>) -> Result<Option<InternalEvent>> {
-        debug!("crossterm try_read");
+        debug!("crossterm wasi try_read");
 
         if let Some(event) = self.parser.next() {
-            debug!("crossterm try_read some event");
+            debug!("crossterm wasi try_read some event");
             return Ok(Some(event));
         }
 
         let timeout = PollTimeout::new(timeout);
-        debug!("crossterm try_read before poll loop");
+        debug!("crossterm wasi try_read before poll loop");
 
         loop {
             if let Err(e) = self.poll.poll(&mut self.events, timeout.leftover()) {
                 // Mio will throw an interrupted error in case of cursor position retrieval. We need to retry until it succeeds.
                 // Previous versions of Mio (< 0.7) would automatically retry the poll call if it was interrupted (if EINTR was returned).
                 // https://docs.rs/mio/0.7.0/mio/struct.Poll.html#notes
-                debug!("crossterm try_read after poll");
+                debug!("crossterm wasi try_read after poll");
 
                 if e.kind() == io::ErrorKind::Interrupted {
-                    debug!("crossterm interrupted on try_read");
+                    debug!("crossterm wasi interrupted on try_read");
                     continue;
                 } else {
-                    debug!("crossterm error on try_read");
+                    debug!("crossterm wasi error on try_read");
                     return Err(e);
                 }
             };
 
             if self.events.is_empty() {
                 // No readiness events = timeout
-                debug!("crossterm try_read events.is_empty");
+                debug!("crossterm wasi try_read events.is_empty");
                 return Ok(None);
             }
 
             for token in self.events.iter().map(|x| x.token()) {
-                debug!("crossterm try_read match token");
+                debug!("crossterm wasi try_read match token");
                 match token {
                     TTY_TOKEN => {
                         loop {
                             match self.tty_fd.read(&mut self.tty_buffer, TTY_BUFFER_SIZE) {
                                 Ok(read_count) => {
-                                    debug!("crossterm TTY_TOKEN match");
+                                    //debug!("crossterm wasi TTY_TOKEN match");
                                     if read_count > 0 {
-                                        debug!("crossterm TTY_TOKEN match advance");
+                                        debug!("crossterm wasi TTY_TOKEN match advance read_count: {}", read_count);
                                         self.parser.advance(
                                             &self.tty_buffer[..read_count],
                                             read_count == TTY_BUFFER_SIZE,
@@ -167,19 +167,19 @@ impl EventSource for WasiInternalEventSource {
                                 Err(e) => {
                                     // No more data to read at the moment. We will receive another event
                                     if e.kind() == io::ErrorKind::WouldBlock {
-                                        debug!("crossterm WouldBlock on try_read - tty_token");
+                                        debug!("crossterm wasi WouldBlock on try_read - tty_token");
                                         break;
                                     }
                                     // once more data is available to read.
                                     else if e.kind() == io::ErrorKind::Interrupted {
-                                        debug!("crossterm Interrupted on try_read - tty_token");
+                                        debug!("crossterm wasi Interrupted on try_read - tty_token");
                                         continue;
                                     }
                                 }
                             };
 
                             if let Some(event) = self.parser.next() {
-                                debug!("crossterm try_read some event");
+                                debug!("crossterm wasi try_read some event");
                                 return Ok(Some(event));
                             }
                         }
@@ -218,7 +218,7 @@ impl EventSource for WasiInternalEventSource {
 
             // Processing above can take some time, check if timeout expired
             if timeout.elapsed() {
-                debug!("crossterm try_read timeout elapsed");
+                debug!("crossterm wasi try_read timeout elapsed");
                 return Ok(None);
             }
         }
@@ -271,22 +271,46 @@ impl Parser {
         for (idx, byte) in buffer.iter().enumerate() {
             let more = idx + 1 < buffer.len() || more;
 
-            debug!("crossterm parser advance buffer push");
+            debug!("crossterm wasi parser advance before buffer.push():  self.buffer.len: {}", self.buffer.len());
             self.buffer.push(*byte);
+            debug!("crossterm wasi parser advance after buffer.push():  self.buffer.len: {}", self.buffer.len());
 
             match parse_event(&self.buffer, more) {
                 Ok(Some(ie)) => {
+                    match ie {
+                        InternalEvent::Event(internal_event) => {
+                            debug!("crossterm wasi parser advance parse_event internal_event");
+                            match internal_event {
+                                crate::event::Event::Key(ke) => {
+                                    let key_code = ke.code;
+                                    let key_modifiers = ke.modifiers;
+                                    debug!("crossterm wasi parser advance parse_event internal_event Key code: {:?} modifiers: {:?}", key_code, key_modifiers);
+
+                                },
+                                crate::event::Event::Mouse(_) => {
+                                    debug!("crossterm wasi parser advance parse_event internal_event Mouse");
+                                    
+                                },
+                                crate::event::Event::Resize(_, _) => {
+                                    debug!("crossterm wasi parser advance parse_event internal_event Resize");
+                                    
+                                },
+                            }
+                        },
+                        InternalEvent::CursorPosition(_, _) => {
+                            debug!("crossterm wasi parser advance parse_event CursorPosition");
+                        },
+                    }
                     self.internal_events.push_back(ie);
                     self.buffer.clear();
-                    debug!("crossterm parser advance parse_event some");
                 }
                 Ok(None) => {
-                    debug!("crossterm parser advance parse_event none");
+                    debug!("crossterm wasi parser advance parse_event none");
                     // Event can't be parsed, because we don't have enough bytes for
                     // the current sequence. Keep the buffer and process next bytes.
                 }
                 Err(_) => {
-                    debug!("crossterm parser advance parse_event err");
+                    debug!("crossterm wasi parser advance parse_event err");
                     // Event can't be parsed (not enough parameters, parameter is not a number, ...).
                     // Clear the buffer and continue with another sequence.
                     self.buffer.clear();
@@ -300,7 +324,7 @@ impl Iterator for Parser {
     type Item = InternalEvent;
 
     fn next(&mut self) -> Option<Self::Item> {
-        debug!("crossterm parser next");
+        //debug!("crossterm parser next");
         self.internal_events.pop_front()
     }
 }
