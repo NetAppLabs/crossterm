@@ -25,12 +25,17 @@ jobs:
           - rust: nightly
             can-fail: true
     steps:
+    - name: Harden the runner (Audit all outbound calls)
+      uses: step-security/harden-runner@fa2e9d605c4eeb9fcad4c99c224cee0c6c7f3594 # v2.16.0
+      with:
+        egress-policy: audit
+
     - name: Checkout Repository
-      uses: actions/checkout@v1
+      uses: actions/checkout@50fbc622fc4ef5163becd7fab6573eac35f8462e # v1.2.0
       with:
         fetch-depth: 1
     - name: Install Rust
-      uses: hecrj/setup-rust-action@master
+      uses: hecrj/setup-rust-action@110f36749599534ca96628b82f52ae67e5d95a3c # master
       with:
         rust-version: ${{ matrix.rust }}
         components: rustfmt,clippy
